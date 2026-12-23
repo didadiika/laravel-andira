@@ -63,6 +63,14 @@ class AksesTest extends TestCase
         $this->assertAuthenticatedAs($super);
     }
 
+    public function test_perubahan_masa_berlaku_di_database_langsung_berlaku(): void
+    {
+        $this->masaBerlaku('2020-01-01');
+        $this->get('login')->assertSee('sudah habis');
+        $this->masaBerlaku('2099-01-01');
+        $this->get('login')->assertDontSee('sudah habis');
+    }
+
     /** @return array<string, array{string, array<int, string>, array<int, string>}> */
     public static function hakAkses(): array
     {

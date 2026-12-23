@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Support\DataTable;
-use App\Support\Langganan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -44,7 +43,6 @@ class SettingController extends Controller
             DB::table('hosting')->where('id_hosting', $h->id_hosting)->update([
                 'masa_berlaku' => Carbon::parse($h->masa_berlaku)->addMonthNoOverflow()->toDateString(),
             ]);
-            Langganan::lupakanCache();
         }
 
         return $request->ajax() ? response()->json(['status' => 'ok']) : redirect()->to('setting/langganan');
@@ -124,7 +122,6 @@ class SettingController extends Controller
     private function ubah(Request $request, string $tabel, array $data, string $kembali)
     {
         DB::table($tabel)->where('id', $request->input('id'))->update($data);
-        Langganan::lupakanCache();
 
         return $request->ajax() ? response()->json(['status' => 'ok']) : redirect()->to($kembali);
     }
