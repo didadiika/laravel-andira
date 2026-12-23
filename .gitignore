@@ -1,0 +1,97 @@
+# Created by https://www.toptal.com/developers/gitignore/api/windows,visualstudiocode,laravel
+# Edit at https://www.toptal.com/developers/gitignore?templates=windows,visualstudiocode,laravel
+
+### Laravel ###
+node_modules/
+/vendor/
+npm-debug.log
+yarn-error.log
+
+# Laravel 4 specific
+bootstrap/compiled.php
+app/storage/
+
+# Laravel 5 & Lumen specific
+public/storage
+public/hot
+
+# Laravel 5 & Lumen specific with changed public path
+public_html/storage
+public_html/hot
+
+storage/*.key
+.env
+Homestead.yaml
+Homestead.json
+/.vagrant
+.phpunit.result.cache
+
+### Laravel 13 (tambahan dari .gitignore bawaan skeleton) ###
+.env.backup
+.env.production
+/.phpunit.cache
+/public/build
+/storage/pail
+/auth.json
+/.idea
+*.log
+
+### VisualStudioCode ###
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+
+# Local History for Visual Studio Code
+.history/
+
+# Built Visual Studio Code Extensions
+*.vsix
+
+### VisualStudioCode Patch ###
+# Ignore all local history of files
+.history
+.ionide
+
+### Windows ###
+# Windows thumbnail cache files
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+
+# Dump file
+*.stackdump
+
+# Folder config file
+[Dd]esktop.ini
+
+# Recycle Bin used on file shares
+$RECYCLE.BIN/
+
+# Windows Installer files
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+
+# Windows shortcuts
+*.lnk
+
+# End of https://www.toptal.com/developers/gitignore/api/windows,visualstudiocode,laravel
+
+### Khusus laravel-andira ###
+# Dump SQL berisi data klien (nama, transaksi, hash password): jangan ikut di-push
+/database/data/*.sql
+# Skrip lokal untuk menambah laravel-andira.test ke file hosts Windows
+/tambah-hosts.bat
+# Foto barang/kain dan bukti pembelian milik klien (dulu juga di-ignore di CI3)
+/public/upload/*/*
+!/public/upload/*/.gitkeep
+!/public/upload/*/default.jpg
+# File bootstrap Laravel Boost dari skeleton (tidak dipakai)
+/CLAUDE.md
+/AGENTS.md
