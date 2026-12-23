@@ -299,7 +299,10 @@ class PenjualanController extends Controller
         $tanggal = $this->tanggal($request);
         $id = dekripsi_url($id);
         $metode = $this->teks($request, 'metode_bayar');
-        $lunas = $metode !== 'Tempo' && $request->input('jenis_bayar') === 'Lunas';
+        // Total dan status dihitung di server: isian form bisa kosong bila disimpan sebelum selesai dimuat.
+        $total = (int) DB::table('d_penjualan')->where('id_penjualan', $id)->sum('sub_total');
+        $ongkir = $this->angka($request, 'ongkir');
+        $lunas = $metode !== 'Tempo' && $this->angka($request, 'bayar') >= $total + $ongkir;
         $jatuhTempo = null;
         // Nota yang dibayar sebagian juga punya jatuh tempo, apa pun metode bayarnya.
         if (! $lunas) {
@@ -307,11 +310,11 @@ class PenjualanController extends Controller
             $jatuhTempo = tgl_pecah_miring($request->input('jatuh_tempo'));
         }
 
-        DB::transaction(function () use ($request, $id, $metode, $lunas, $jatuhTempo, $tanggal) {
+        DB::transaction(function () use ($request, $id, $metode, $total, $ongkir, $lunas, $jatuhTempo, $tanggal) {
             DB::table('penjualan')->where('id_penjualan', $id)->update([
                 'jenis' => $request->input('jenis_penjualan') === 'Purchase Order' ? 'Purchase Order' : 'Penjualan',
-                'total' => $this->angka($request, 'total_s'),
-                'ongkir' => $this->angka($request, 'ongkir'),
+                'total' => $total,
+                'ongkir' => $ongkir,
                 'jatuh_tempo' => $jatuhTempo,
                 'status' => $lunas ? 'Selesai' : 'Belum Selesai',
             ]);
@@ -431,7 +434,8 @@ class PenjualanController extends Controller
 
         DB::transaction(function () use ($request, $id, $tanggal) {
             $this->catatPembayaran($id, $tanggal, $this->angka($request, 'bayar'), $this->teks($request, 'metode_bayar'));
-            if ($this->angka($request, 'sisa') <= 0) {
+            $r = DB::table('penjualan')->where('id_penjualan', $id)->select('penjualan.*')->selectSub(Nota::isi(), 'isi')->first();
+            if (DB::table('pembayaran')->where('id_penjualan', $id)->sum('nominal') >= Nota::tagihan($r)) {
                 DB::table('penjualan')->where('id_penjualan', $id)->update(['status' => 'Selesai']);
             }
         });

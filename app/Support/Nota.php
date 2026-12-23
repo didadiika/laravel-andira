@@ -34,4 +34,17 @@ class Nota
     {
         return self::nilaiBarang($r) + (int) $r->ongkir;
     }
+
+    /**
+     * Total yang benar untuk nota yang terpotong form Update Resi di aplikasi CI3. Form itu mengurangi
+     * total sebesar ongkir setiap kali disimpan, jadi kekurangannya persis kelipatan ongkir.
+     * Null bila selisihnya tidak bisa dijelaskan dengan cara itu.
+     */
+    public static function saranTotal(object $r): ?int
+    {
+        $kurang = (int) $r->isi - (int) $r->total;
+        $ongkir = (int) $r->ongkir;
+
+        return $ongkir > 0 && in_array($kurang, [$ongkir, 2 * $ongkir, 3 * $ongkir], true) ? (int) $r->isi : null;
+    }
 }

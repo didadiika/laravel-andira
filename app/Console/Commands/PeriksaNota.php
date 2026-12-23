@@ -49,25 +49,19 @@ class PeriksaNota extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Form Update Resi di aplikasi CI3 mengurangi total sebesar ongkir setiap kali disimpan,
-     * jadi kekurangan yang persis kelipatan ongkir berarti total aslinya adalah jumlah barang.
-     *
-     * @return array{int|string, string}
-     */
+    /** @return array{int|string, string} */
     private function saran(object $r): array
     {
-        $kurang = (int) $r->isi - (int) $r->total;
-        $kali = $r->ongkir > 0 ? $kurang / $r->ongkir : 0;
-
-        if (! in_array($kali, [1, 2, 3], false) || $kurang <= 0) {
+        $saran = Nota::saranTotal($r);
+        if ($saran === null) {
             return ['', 'Perlu dicek manual, penyebab selisih tidak bisa dipastikan dari data'];
         }
+        $kali = intdiv($saran - (int) $r->total, (int) $r->ongkir);
         $ket = "Total terpotong ongkir {$kali}x oleh Update Resi di aplikasi lama";
         if ($r->status === 'Selesai' && (int) $r->dibayar < (int) $r->isi + (int) $r->ongkir) {
             $ket .= '. Pembayaran tercatat kurang '.uang((int) $r->isi + (int) $r->ongkir - (int) $r->dibayar).' dari barang + ongkir';
         }
 
-        return [(int) $r->isi, $ket];
+        return [$saran, $ket];
     }
 }

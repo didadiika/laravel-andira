@@ -133,6 +133,45 @@ class TransaksiTest extends TestCase
         $this->assertDatabaseHas('penjualan', ['total' => 80000]);
     }
 
+    public function test_total_dan_status_nota_dihitung_di_server(): void
+    {
+        $id = $this->nota();
+        $this->isi($id, '10');
+        // Form disimpan sebelum total termuat: jangan sampai tersimpan total 0 dan Selesai
+        $data = ['tanggal' => '02-12-2026', 'total_s' => '', 'ongkir' => '20.000', 'metode_bayar' => 'Cash', 'jenis_bayar' => 'Lunas'];
+        $url = 'penjualan/simpan-penjualan/'.enkripsi_url($id);
+        $this->post($url, $data + ['bayar' => '20.000'])->assertSessionHasErrors('jatuh_tempo');
+        $this->post($url, $data + ['bayar' => '20.000', 'jatuh_tempo' => '30/12/2026'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('penjualan', ['total' => 100000, 'ongkir' => 20000, 'status' => 'Belum Selesai']);
+
+        $this->post('penjualan/simpan-pembayaran', ['id_bayar' => $id, 'tanggal_bayar' => '03-12-2026', 'bayar' => '30.000', 'metode_bayar' => 'Cash', 'sisa' => '']);
+        $this->assertDatabaseHas('penjualan', ['status' => 'Belum Selesai']);
+    }
+
+    public function test_perbaiki_nota_pratinjau_tulis_dan_batalkan(): void
+    {
+        $this->app->useStoragePath($dir = sys_get_temp_dir().'/andira-uji-'.uniqid());
+        mkdir($dir.'/app/private', 0777, true);
+        $id = $this->nota();
+        $this->isi($id, '10');
+        DB::table('penjualan')->update(['total' => 80000, 'ongkir' => 20000]);
+        $this->artisan('nota:periksa')->assertSuccessful()->run();
+
+        $this->artisan('nota:perbaiki')->expectsOutputToContain('Belum ada yang diubah')->assertSuccessful()->run();
+        $this->assertDatabaseHas('penjualan', ['total' => 80000]);
+
+        // Nota yang berubah sejak daftar dibuat dilewati
+        DB::table('penjualan')->update(['total' => 60000]);
+        $this->artisan('nota:perbaiki --tulis')->expectsOutputToContain('nilainya sudah berubah')->assertSuccessful()->run();
+        $this->assertDatabaseHas('penjualan', ['total' => 60000]);
+        DB::table('penjualan')->update(['total' => 80000]);
+
+        $this->artisan('nota:perbaiki --tulis')->assertSuccessful()->run();
+        $this->assertDatabaseHas('penjualan', ['total' => 100000]);
+        $this->artisan('nota:perbaiki', ['--batalkan' => glob($dir.'/app/private/cadangan-*.csv')[0], '--tulis' => true])->assertSuccessful()->run();
+        $this->assertDatabaseHas('penjualan', ['total' => 80000]);
+    }
+
     public function test_hapus_massal_produksi_mengembalikan_status_kain(): void
     {
         $kain = DB::table('kain')->insertGetId(['jenis_kain' => 'Katun', 'nama_toko' => 'T', 'harga' => 1, 'total_harga' => 1, 'foto' => '', 'keterangan' => '', 'status_bayar' => 'Cash']);
