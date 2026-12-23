@@ -76,7 +76,8 @@ class TransaksiTest extends TestCase
         $id = $this->nota();
         $this->isi($id, '10');
         $this->post('penjualan/simpan-penjualan/'.enkripsi_url($id), ['tanggal' => '02-12-2026', 'jenis_penjualan' => 'Penjualan', 'total_s' => '100.000', 'ongkir' => '20.000', 'metode_bayar' => 'BCA', 'bayar' => '50.000', 'jenis_bayar' => 'Tempo', 'jatuh_tempo' => '30/12/2026']);
-        $this->assertDatabaseHas('penjualan', ['total' => 100000, 'ongkir' => 20000, 'status' => 'Belum Selesai']);
+        $this->assertDatabaseHas('penjualan', ['total' => 100000, 'ongkir' => 20000, 'status' => 'Belum Selesai', 'jatuh_tempo' => '2026-12-30']);
+        $this->get('penjualan/penjualan_invoice/'.enkripsi_url($id))->assertSee('Batas Pembayaran (30-12-2026)')->assertDontSee('LUNAS');
 
         foreach ([1, 2] as $ulang) {
             $this->post("penjualan/penjualan_simpan_pengiriman/$id", ['total' => '80.000', 'alamat' => 'Jl', 'ekspedisi' => 'JNE', 'no_resi' => 'R1', 'status_kirim' => 'Dikirim']);
@@ -87,6 +88,49 @@ class TransaksiTest extends TestCase
         $this->assertSame(70000, $sisa->kurang_bayar);
         $this->post('penjualan/simpan-pembayaran', ['id_bayar' => $id, 'tanggal_bayar' => '03-12-2026', 'bayar' => '70.000', 'metode_bayar' => 'Cash', 'sisa' => '0']);
         $this->assertDatabaseHas('penjualan', ['status' => 'Selesai']);
+        $this->get('penjualan/penjualan_invoice/'.enkripsi_url($id))->assertSee('LUNAS')->assertDontSee('BELUM LUNAS');
+    }
+
+    public function test_nota_lama_tanpa_jatuh_tempo_yang_belum_lunas(): void
+    {
+        $id = $this->nota();
+        $this->isi($id, '10');
+        DB::table('penjualan')->where('id_penjualan', $id)->update(['status' => 'Belum Selesai', 'jatuh_tempo' => null]);
+        $this->get('penjualan/penjualan_invoice/'.enkripsi_url($id))->assertSee('BELUM LUNAS');
+    }
+
+    public function test_dibayar_sebagian_wajib_mengisi_jatuh_tempo(): void
+    {
+        $id = $this->nota();
+        $this->isi($id, '10');
+        $this->post('penjualan/simpan-penjualan/'.enkripsi_url($id), ['tanggal' => '02-12-2026', 'total_s' => '100.000', 'ongkir' => '0', 'metode_bayar' => 'Cash', 'bayar' => '50.000', 'jenis_bayar' => 'Tempo'])
+            ->assertSessionHasErrors('jatuh_tempo');
+        $this->assertSame(0, DB::table('pembayaran')->count());
+    }
+
+    public function test_ongkir_nota_lama_tidak_dihitung_dua_kali(): void
+    {
+        $id = $this->nota();
+        $this->isi($id, '10');
+        $tagihan = fn () => json_decode($this->get("penjualan/get-data-nota?id_penjualan=$id")->getContent())->kurang_bayar;
+        // Nota lama: total sudah termasuk ongkir
+        DB::table('penjualan')->where('id_penjualan', $id)->update(['total' => 120000, 'ongkir' => 20000]);
+        $this->assertSame(120000, $tagihan());
+        DB::table('penjualan')->update(['status' => 'Selesai']);
+        $periode = ['tgl1' => 1, 'bln1' => 12, 'thn1' => 2026, 'tgl2' => 31, 'bln2' => 12, 'thn2' => 2026];
+        $this->post('penjualan/laporan_penjualan_tampil', $periode)->assertSee('100.000')->assertDontSee('120.000');
+        // Nota sekarang: total hanya jumlah barang
+        DB::table('penjualan')->where('id_penjualan', $id)->update(['total' => 100000]);
+        $this->assertSame(120000, $tagihan());
+    }
+
+    public function test_periksa_nota_menemukan_total_yang_terpotong_ongkir(): void
+    {
+        $id = $this->nota();
+        $this->isi($id, '10');
+        DB::table('penjualan')->where('id_penjualan', $id)->update(['total' => 80000, 'ongkir' => 20000]);
+        $this->artisan('nota:periksa')->expectsOutputToContain('1 nota tidak cocok')->assertSuccessful();
+        $this->assertDatabaseHas('penjualan', ['total' => 80000]);
     }
 
     public function test_hapus_massal_produksi_mengembalikan_status_kain(): void

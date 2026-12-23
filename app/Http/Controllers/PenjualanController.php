@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\DataTable;
 use App\Support\KodeAuto;
+use App\Support\Nota;
 use App\Support\Stok;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -298,19 +299,21 @@ class PenjualanController extends Controller
         $tanggal = $this->tanggal($request);
         $id = dekripsi_url($id);
         $metode = $this->teks($request, 'metode_bayar');
+        $lunas = $metode !== 'Tempo' && $request->input('jenis_bayar') === 'Lunas';
         $jatuhTempo = null;
-        if ($metode === 'Tempo') {
+        // Nota yang dibayar sebagian juga punya jatuh tempo, apa pun metode bayarnya.
+        if (! $lunas) {
             $request->validate(['jatuh_tempo' => ['required', 'date_format:d/m/Y']]);
             $jatuhTempo = tgl_pecah_miring($request->input('jatuh_tempo'));
         }
 
-        DB::transaction(function () use ($request, $id, $metode, $jatuhTempo, $tanggal) {
+        DB::transaction(function () use ($request, $id, $metode, $lunas, $jatuhTempo, $tanggal) {
             DB::table('penjualan')->where('id_penjualan', $id)->update([
                 'jenis' => $request->input('jenis_penjualan') === 'Purchase Order' ? 'Purchase Order' : 'Penjualan',
                 'total' => $this->angka($request, 'total_s'),
                 'ongkir' => $this->angka($request, 'ongkir'),
                 'jatuh_tempo' => $jatuhTempo,
-                'status' => $request->input('jenis_bayar') === 'Lunas' ? 'Selesai' : 'Belum Selesai',
+                'status' => $lunas ? 'Selesai' : 'Belum Selesai',
             ]);
             if ($metode !== 'Tempo') {
                 $this->catatPembayaran($id, $tanggal, $this->angka($request, 'bayar'), $metode);
@@ -342,6 +345,7 @@ class PenjualanController extends Controller
             DB::table('penjualan')->join('pelanggan', 'penjualan.id_pelanggan', '=', 'pelanggan.id_plg')
                 ->where('penjualan.status_data', 'Aktif')->where('penjualan.jenis', $jenis)
                 ->select('penjualan.*', 'pelanggan.nama')
+                ->selectSub(Nota::isi(), 'isi')
                 ->selectSub(DB::table('pembayaran')->whereColumn('pembayaran.id_penjualan', 'penjualan.id_penjualan')->selectRaw('sum(nominal)'), 'total_bayar')
                 ->selectSub(DB::table('pembayaran')->whereColumn('pembayaran.id_penjualan', 'penjualan.id_penjualan')->selectRaw('count(*)'), 'jumlah_bayar')
                 ->selectSub(DB::table('d_penjualan')->join('barang', 'd_penjualan.id_brg', '=', 'barang.id_brg')
@@ -354,7 +358,7 @@ class PenjualanController extends Controller
                 tgl_indo($r->tanggal),
                 e($r->no_nota),
                 e($r->nama.' - '.$r->nama_pelanggan),
-                uang($r->total + $r->ongkir),
+                uang(Nota::tagihan($r)),
                 $r->berat_total,
                 '<strong>'.e($r->status).'</strong>',
                 '<strong>'.e($r->ekspedisi.' - '.$r->status_kirim).'</strong>',
@@ -398,7 +402,8 @@ class PenjualanController extends Controller
     {
         $id = $request->input('id_penjualan');
         $r = DB::table('penjualan')->join('pelanggan', 'penjualan.id_pelanggan', '=', 'pelanggan.id_plg')
-            ->where('penjualan.id_penjualan', $id)->select('penjualan.*', 'pelanggan.nama')->first();
+            ->where('penjualan.id_penjualan', $id)->select('penjualan.*', 'pelanggan.nama')
+            ->selectSub(Nota::isi(), 'isi')->first();
         if (! $r) {
             return $this->jsonTeks(array_fill_keys(
                 ['nota', 'pelanggan', 'tanggal', 'ongkir', 'jenis', 'total', 'sudah_bayar', 'kurang_bayar'], ''));
@@ -411,9 +416,9 @@ class PenjualanController extends Controller
             'tanggal' => tgl_db($r->tanggal),
             'ongkir' => $r->ongkir,
             'jenis' => $r->jenis,
-            'total' => $r->total + $r->ongkir,
+            'total' => Nota::tagihan($r),
             'sudah_bayar' => $sudah,
-            'kurang_bayar' => $r->total + $r->ongkir - $sudah,
+            'kurang_bayar' => Nota::tagihan($r) - $sudah,
         ]);
     }
 
@@ -535,7 +540,8 @@ class PenjualanController extends Controller
                 ->join('user', 'penjualan.id_user', '=', 'user.id_user')
                 ->where('penjualan.status', 'Selesai')
                 ->whereBetween('penjualan.tanggal', [$judul['dari'], $judul['sampai']])
-                ->orderBy('penjualan.tanggal')->select('pelanggan.*', 'penjualan.*')->get(),
+                ->orderBy('penjualan.tanggal')->select('pelanggan.*', 'penjualan.*')->selectSub(Nota::isi(), 'isi')->get()
+                ->each(fn ($r) => $r->total = Nota::nilaiBarang($r)), // laporan tidak memuat ongkir
         ]);
     }
 }

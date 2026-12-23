@@ -41,9 +41,11 @@ input.noPrint { display: none; }
     <tr>
     <td>No Nota</td><td>:</td><td><strong>#{{ $n->no_nota }}</strong></td>
     <td rowspan="4" width="27%"><strong>
-    @if (!empty($n->jatuh_tempo))
+    @if ($n->status === 'Selesai')
+    <span style='font-size:24px;'>LUNAS</span>
+    @elseif (!empty($n->jatuh_tempo))
     Tempo {{ round((strtotime($n->jatuh_tempo) - strtotime($n->tanggal)) / (24*60*60)).' Hari' }}
-    </br>Batas Pembayaran ({{ tgl_db($n->jatuh_tempo) }})  @else <span style='font-size:24px;'>LUNAS</span> @endif </strong></td>
+    </br>Batas Pembayaran ({{ tgl_db($n->jatuh_tempo) }})  @else <span style='font-size:24px;'>BELUM LUNAS</span> @endif </strong></td>
     </tr>
     <tr>
     <td>Nota</td><td>:</td><td><strong>{{ $n->jenis }}</strong></td>
