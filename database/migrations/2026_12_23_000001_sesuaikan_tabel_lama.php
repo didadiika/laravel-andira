@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -30,25 +31,58 @@ return new class extends Migration
         Schema::disableForeignKeyConstraints();
 
         try {
-            foreach (Schema::getTables(DB::getDatabaseName()) as $tabel) {
-                if (! in_array($tabel['name'], self::TABEL, true)) {
-                    continue;
+            $ubah = $this->perubahan();
+
+            // Kolom yang dipakai foreign key tidak bisa diubah charset-nya (error 1832),
+            // jadi foreign key terkait dilepas dulu lalu dipasang lagi.
+            $dilepas = [];
+            foreach (array_intersect(self::TABEL, Schema::getTableListing(DB::getDatabaseName(), false)) as $tabel) {
+                foreach (Schema::getForeignKeys($tabel) as $fk) {
+                    if (isset($ubah[$tabel]) || isset($ubah[$fk['foreign_table']])) {
+                        DB::statement("ALTER TABLE `$tabel` DROP FOREIGN KEY `{$fk['name']}`");
+                        $dilepas[] = [$tabel, $fk];
+                    }
                 }
-                $ubah = [];
-                if (strcasecmp((string) $tabel['engine'], 'InnoDB') !== 0) {
-                    $ubah[] = 'ENGINE = InnoDB';
-                }
-                if (! str_starts_with((string) $tabel['collation'], 'utf8mb4')) {
-                    $ubah[] = 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
-                }
-                if ($ubah !== []) {
-                    DB::statement("ALTER TABLE `{$tabel['name']}` ".implode(', ', $ubah));
-                }
+            }
+
+            foreach ($ubah as $tabel => $perintah) {
+                DB::statement("ALTER TABLE `$tabel` ".implode(', ', $perintah));
+            }
+
+            foreach ($dilepas as [$tabel, $fk]) {
+                Schema::table($tabel, fn (Blueprint $table) => $table->foreign($fk['columns'], $fk['name'])
+                    ->references($fk['foreign_columns'])->on($fk['foreign_table'])
+                    ->onUpdate($fk['on_update'])->onDelete($fk['on_delete']));
+            }
+
+            // Bila migrate sebelumnya terhenti setelah foreign key dilepas.
+            if (Schema::getForeignKeys('kota') === []) {
+                Schema::table('kota', fn (Blueprint $table) => $table->foreign('id_provinsi')
+                    ->references('id_provinsi')->on('provinsi'));
             }
         } finally {
             Schema::enableForeignKeyConstraints();
             DB::statement('SET SESSION sql_mode = ?', [$modeAsal]);
         }
+    }
+
+    /** @return array<string, list<string>> perintah ALTER per tabel; tabel yang sudah sesuai tidak ikut */
+    private function perubahan(): array
+    {
+        $ubah = [];
+        foreach (Schema::getTables(DB::getDatabaseName()) as $tabel) {
+            if (! in_array($tabel['name'], self::TABEL, true)) {
+                continue;
+            }
+            if (strcasecmp((string) $tabel['engine'], 'InnoDB') !== 0) {
+                $ubah[$tabel['name']][] = 'ENGINE = InnoDB';
+            }
+            if (! str_starts_with((string) $tabel['collation'], 'utf8mb4')) {
+                $ubah[$tabel['name']][] = 'CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+            }
+        }
+
+        return $ubah;
     }
 
     public function down(): void
