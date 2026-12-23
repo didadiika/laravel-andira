@@ -261,7 +261,7 @@ if (! function_exists('tglRange')) {
 if (! function_exists('tglEdit')) {
     function tglEdit($tgl, $bln, $thn): string
     {
-        $akhir = cal_days_in_month(CAL_GREGORIAN, (int) $bln, (int) $thn);
+        $akhir = (int) date('t', mktime(0, 0, 0, (int) $bln, 1, (int) $thn));
         $html = '';
         for ($t = 1; $t <= $akhir; $t++) {
             $sel = ((int) $t === (int) $tgl) ? ' selected' : '';

@@ -49,7 +49,7 @@ abstract class Controller
         ]);
         $bln = $request->integer("bln$ke");
         $thn = $request->integer("thn$ke");
-        $tgl = min($request->integer("tgl$ke"), cal_days_in_month(CAL_GREGORIAN, $bln, $thn));
+        $tgl = min($request->integer("tgl$ke"), (int) date('t', mktime(0, 0, 0, $bln, 1, $thn)));
 
         return sprintf('%04d-%02d-%02d', $thn, $bln, $tgl);
     }
