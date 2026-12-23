@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Database berisi data asli: tolak migrate:fresh, migrate:refresh, migrate:reset, migrate:rollback dan db:wipe.
+        DB::prohibitDestructiveCommands(! $this->app->runningUnitTests());
     }
 }

@@ -1,8 +1,8 @@
 <?php
 
+use App\Support\TabelLama;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Tabel transaksi CI3: produksi, pembelian, stok barang dan penjualan.
@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         // ---------- Produksi ----------
-        Schema::create('kain', function (Blueprint $table) {
+        TabelLama::buat('kain', function (Blueprint $table) {
             $table->integer('id_kain', true);
             $table->text('jenis_kain');
             $table->text('nama_toko');
@@ -27,7 +27,7 @@ return new class extends Migration
             $this->createDate($table);
         });
 
-        Schema::create('produksi', function (Blueprint $table) {
+        TabelLama::buat('produksi', function (Blueprint $table) {
             $table->integer('id_produksi', true);
             $table->integer('id_kain')->index();
             $table->integer('id_pemotong')->index();
@@ -36,7 +36,7 @@ return new class extends Migration
             $table->enum('status_data', ['Aktif', 'Hapus'])->default('Aktif');
         });
 
-        Schema::create('d_produksi', function (Blueprint $table) {
+        TabelLama::buat('d_produksi', function (Blueprint $table) {
             $table->integer('id_d_produksi', true);
             $table->integer('id_produksi')->index();
             $table->integer('id_penjahit')->index();
@@ -47,7 +47,7 @@ return new class extends Migration
             $this->createDate($table);
         });
 
-        Schema::create('d_setor', function (Blueprint $table) {
+        TabelLama::buat('d_setor', function (Blueprint $table) {
             $table->integer('id_setor', true);
             $table->integer('id_d_produksi')->index();
             $table->date('tanggal');
@@ -56,7 +56,7 @@ return new class extends Migration
         });
 
         // ---------- Pembelian ----------
-        Schema::create('pembelian', function (Blueprint $table) {
+        TabelLama::buat('pembelian', function (Blueprint $table) {
             $table->integer('id_beli', true);
             $table->integer('id_user')->index();
             $table->integer('id_toko')->index();
@@ -70,7 +70,7 @@ return new class extends Migration
         });
 
         // ---------- Stok barang ----------
-        Schema::create('masuk_brg', function (Blueprint $table) {
+        TabelLama::buat('masuk_brg', function (Blueprint $table) {
             $table->integer('id_masuk', true);
             $table->integer('id_brg')->index();
             $table->integer('harga_masuk');
@@ -79,7 +79,7 @@ return new class extends Migration
             $this->createDate($table);
         });
 
-        Schema::create('keluar_brg', function (Blueprint $table) {
+        TabelLama::buat('keluar_brg', function (Blueprint $table) {
             $table->integer('id_keluar', true);
             $table->integer('id_brg')->index();
             $table->integer('jumlah');
@@ -87,7 +87,7 @@ return new class extends Migration
             $this->createDate($table);
         });
 
-        Schema::create('stok_brg', function (Blueprint $table) {
+        TabelLama::buat('stok_brg', function (Blueprint $table) {
             $table->integer('id_stok', true);
             $table->integer('id_brg')->index();
             $table->integer('sisa');
@@ -96,7 +96,7 @@ return new class extends Migration
         });
 
         // ---------- Penjualan ----------
-        Schema::create('penjualan', function (Blueprint $table) {
+        TabelLama::buat('penjualan', function (Blueprint $table) {
             $table->integer('id_penjualan', true);
             $table->integer('id_user')->index();
             $table->char('no_nota', 11);
@@ -118,7 +118,7 @@ return new class extends Migration
             $table->enum('status_data', ['Aktif', 'Hapus'])->default('Aktif');
         });
 
-        Schema::create('d_penjualan', function (Blueprint $table) {
+        TabelLama::buat('d_penjualan', function (Blueprint $table) {
             $table->integer('id_djual', true);
             $table->integer('id_penjualan')->index();
             $table->integer('id_brg')->index();
@@ -127,7 +127,7 @@ return new class extends Migration
             $table->integer('sub_total');
         });
 
-        Schema::create('pembayaran', function (Blueprint $table) {
+        TabelLama::buat('pembayaran', function (Blueprint $table) {
             $table->integer('id_pembayaran', true);
             $table->integer('id_penjualan')->index();
             $table->date('tanggal')->nullable();
@@ -143,8 +143,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        foreach (['pembayaran', 'd_penjualan', 'penjualan', 'stok_brg', 'keluar_brg', 'masuk_brg', 'pembelian', 'd_setor', 'd_produksi', 'produksi', 'kain'] as $t) {
-            Schema::dropIfExists($t);
-        }
+        // Sengaja tidak menghapus tabel: di database CI3 lama tabel ini berisi data asli.
     }
 };

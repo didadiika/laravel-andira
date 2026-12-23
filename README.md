@@ -31,7 +31,20 @@ Untuk membuat ulang dump dari database CI3 (opsi `--skip-tz-utc` wajib agar jam 
 mysqldump -uroot --no-create-info --skip-tz-utc --compact --complete-insert --default-character-set=utf8mb4 ci3_andira_fashion > database/data/klien_andira.sql
 ```
 
-> Menjalankan seeder lagi akan mengosongkan lalu mengisi ulang tabel dari dump.
+> Seeder hanya mengisi database kosong. Kalau tabelnya sudah berisi data, seeder dilewati.
+
+### Memakai database CI3 yang sudah ada
+
+Backup dulu, arahkan `.env` ke database lama, lalu jalankan (tanpa `--seed`):
+
+```bash
+mysqldump -uUSER -p --routines --triggers NAMA_DB_LAMA > backup-db-lama.sql
+php artisan migrate --force
+```
+
+Tabel yang sudah ada dilewati, tabel yang kurang dibuat, lalu tabel lama diubah ke InnoDB dan utf8mb4 tanpa
+mengubah isinya. Kalau ada kolom yang kurang, migrate berhenti dan menyebutkan nama kolomnya.
+`migrate:fresh`, `migrate:refresh`, `migrate:reset`, `migrate:rollback`, dan `db:wipe` ditolak agar data tidak terhapus.
 
 Arahkan document root web server ke folder `public`.
 
